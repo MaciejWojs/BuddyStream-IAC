@@ -3,35 +3,22 @@ kind: Job
 metadata:
   name: atlas-migrate
   annotations:
-    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
     argocd.argoproj.io/sync-wave: "0"
 spec:
   backoffLimit: 3
-  ttlSecondsAfterFinished: 120
   template:
-    metadata:
-      annotations:
-        vault.hashicorp.com/agent-inject: "true"
-        vault.hashicorp.com/agent-init-first: "true"
-        vault.hashicorp.com/agent-pre-populate-only: "true"
-        vault.hashicorp.com/service: "http://vault.vault.svc.cluster.local:8200"
-        vault.hashicorp.com/role: "backend"
-        vault.hashicorp.com/auth-config-audience: "vault"
-        vault.hashicorp.com/agent-inject-secret-database.env: "secret/data/backend"
-        vault.hashicorp.com/agent-inject-template-database.env: |
-          {{- with secret "secret/data/backend" -}}
-          export DATABASE_URL="{{ .Data.data.DATABASE_URL }}"
-          {{- end }}
     spec:
-      serviceAccountName: backend-sa
       restartPolicy: Never
       containers:
         - name: atlas
           image: ghcr.io/maciejwojs/buddy-stream-backend:0.0.6
           workingDir: /backend
+          envFrom:
+            - secretRef:
+                name: backend-secrets
           command: ["/bin/sh", "-ec"]
           args:
             - |
-              . /vault/secrets/database.env
               exec atlas migrate apply --dir "file://atlas/migrations" --url "${DATABASE_URL}"
