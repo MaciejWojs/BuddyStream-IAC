@@ -10,11 +10,21 @@ spec:
   backoffLimit: 3
   template:
     spec:
+      automountServiceAccountToken: false
       restartPolicy: Never
       containers:
         - name: atlas
           image: ghcr.io/maciejwojs/buddy-stream-backend:0.0.7
           workingDir: /backend
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+              ephemeral-storage: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+              ephemeral-storage: "512Mi"
           envFrom:
             - secretRef:
                 name: backend-secrets
