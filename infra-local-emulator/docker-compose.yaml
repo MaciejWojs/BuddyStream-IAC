@@ -12,3 +12,4 @@ services:
       - ./data:/app/data
     environment:
       FLOCI_STORAGE_MODE: hybrid
+      FLOCI_SERVICES_UI_EXTRA_ENV: AWS_REGION=eu-central-1,AWS_DEFAULT_REGION=eu-central-1
