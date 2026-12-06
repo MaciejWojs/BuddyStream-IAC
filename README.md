@@ -162,7 +162,12 @@ kubectl exec -n vault vault-0 -- env \
   VAULT_TOKEN=root \
   vault kv put secret/backend \
   DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/buddystream' \
-  ACCESS_TOKEN_SECRET='min-15-znakow'
+  ACCESS_TOKEN_SECRET='min-15-znakow' \
+  S3_ACCESS_KEY_ID='test' \
+  S3_BUCKET='platforma-local' \
+  S3_ENDPOINT='http://host.docker.internal:4566' \
+  S3_REGION='eu-central-1' \
+  S3_SECRET_ACCESS_KEY='test'
 ```
 
 `DATABASE_URL` i `ACCESS_TOKEN_SECRET` to zmienne, których wymaga proces backendu. Wartości nie commituj. Po zapisie operator odświeża Secret w ciągu `refreshAfter` (30 s) i restartuje Deployment.
