@@ -157,11 +157,19 @@ vault write auth/kubernetes/role/backend \
   ttl=1h
 '
 
+CloudNativePG zapisuje konto aplikacji w sekrecie `database-cluster-app`. Pole `fqdn-uri` to gotowy `DATABASE_URL` dla podów spoza namespace `database`. Użytkownik i baza nazywają się `app`.
+
+```bash
+mkdir -p tmp/
+kubectl get secret -n database database-cluster-app -o jsonpath="{.data['fqdn-uri']}" | base64 -d | tee tmp/postgres.txt
+echo
+```
+
 kubectl exec -n vault vault-0 -- env \
   VAULT_ADDR=http://127.0.0.1:8200 \
   VAULT_TOKEN=root \
   vault kv put secret/backend \
-  DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/buddystream' \
+  DATABASE_URL='postgresql://app:HASLO@database-cluster-rw.database.svc.cluster.local:5432/app' \
   ACCESS_TOKEN_SECRET='min-15-znakow' \
   S3_ACCESS_KEY_ID='test' \
   S3_BUCKET='platforma-local' \
@@ -171,7 +179,7 @@ kubectl exec -n vault vault-0 -- env \
   VALKEY_URL='redis://valkey.valkey.svc.cluster.local:6379'
 ```
 
-`DATABASE_URL` i `ACCESS_TOKEN_SECRET` to zmienne, których wymaga proces backendu. Wartości nie commituj. `VALKEY_URL` jest opcjonalny. Bez niego proces startuje, ale nie ogłasza się w katalogu instancji. Po zapisie operator odświeża Secret w ciągu `refreshAfter` (30 s) i restartuje Deployment.
+`DATABASE_URL` i `ACCESS_TOKEN_SECRET` to zmienne, których wymaga proces backendu. `DATABASE_URL` wklej z `tmp/postgres.txt`. Wartości nie commituj. `VALKEY_URL` jest opcjonalny. Bez niego proces startuje, ale nie ogłasza się w katalogu instancji. Po zapisie operator odświeża Secret w ciągu `refreshAfter` (30 s) i restartuje Deployment.
 
 ## Valkey
 
