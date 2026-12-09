@@ -167,10 +167,19 @@ kubectl exec -n vault vault-0 -- env \
   S3_BUCKET='platforma-local' \
   S3_ENDPOINT='http://host.docker.internal:4566' \
   S3_REGION='eu-central-1' \
-  S3_SECRET_ACCESS_KEY='test'
+  S3_SECRET_ACCESS_KEY='test' \
+  VALKEY_URL='redis://valkey.valkey.svc.cluster.local:6379'
 ```
 
-`DATABASE_URL` i `ACCESS_TOKEN_SECRET` to zmienne, których wymaga proces backendu. Wartości nie commituj. Po zapisie operator odświeża Secret w ciągu `refreshAfter` (30 s) i restartuje Deployment.
+`DATABASE_URL` i `ACCESS_TOKEN_SECRET` to zmienne, których wymaga proces backendu. Wartości nie commituj. `VALKEY_URL` jest opcjonalny. Bez niego proces startuje, ale nie ogłasza się w katalogu instancji. Po zapisie operator odświeża Secret w ciągu `refreshAfter` (30 s) i restartuje Deployment.
+
+## Valkey
+
+Jedna replika Valkey 8.1 stoi w namespace `valkey`. Argo CD bierze ją z `cluster/platform/valkey`. Usługa jest tylko wewnątrz klastra, na porcie 6379, bez hasła. Dyskiem jest wolumen 1 Gi (`appendonly`). Adres dla backendu:
+
+```text
+redis://valkey.valkey.svc.cluster.local:6379
+```
 
 ## Destroy
 
