@@ -6,7 +6,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-30"
 spec:
-  description: Shared platform services (Vault, CloudNativePG clusters)
+  description: Shared platform services (Vault, CloudNativePG clusters, Valkey)
   sourceRepos:
     - https://github.com/MaciejWojs/BuddyStream-IAC.git
     - https://helm.releases.hashicorp.com
@@ -14,6 +14,8 @@ spec:
     - namespace: vault
       server: https://kubernetes.default.svc
     - namespace: database
+      server: https://kubernetes.default.svc
+    - namespace: valkey
       server: https://kubernetes.default.svc
   clusterResourceWhitelist:
     - group: "*"
