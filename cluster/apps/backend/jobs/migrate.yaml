@@ -14,7 +14,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: atlas
-          image: ghcr.io/maciejwojs/buddy-stream-backend:0.0.13
+          image: ghcr.io/maciejwojs/buddy-stream-backend:0.0.14
           workingDir: /backend
           resources:
             requests:
