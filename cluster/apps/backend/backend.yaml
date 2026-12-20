@@ -31,7 +31,7 @@ metadata:
   labels:
     app: backend
   annotations:
-    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-wave: "2"
 spec:
   replicas: 2
   selector:
@@ -58,6 +58,19 @@ spec:
               ephemeral-storage: "512Mi"
           ports:
             - containerPort: 3000
+          # Checks no dependencies: a restart would not repair the database.
+          livenessProbe:
+            httpGet:
+              path: /api/v1/system/health/live
+              port: 3000
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /api/v1/system/health/ready
+              port: 3000
+            periodSeconds: 5
+            # The application gives the database 2 s.
+            timeoutSeconds: 3
           envFrom:
             - secretRef:
                 name: backend-secrets

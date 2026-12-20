@@ -171,6 +171,7 @@ kubectl exec -n vault vault-0 -- env \
   vault kv put secret/backend \
   DATABASE_URL='postgresql://app:HASLO@database-cluster-rw.database.svc.cluster.local:5432/app' \
   ACCESS_TOKEN_SECRET='min-15-znakow' \
+  CLIENT_ORIGIN='http://localhost:3001' \
   S3_ACCESS_KEY_ID='test' \
   S3_BUCKET='platforma-local' \
   S3_ENDPOINT='http://host.docker.internal:4566' \
@@ -179,7 +180,20 @@ kubectl exec -n vault vault-0 -- env \
   VALKEY_URL='redis://valkey.valkey.svc.cluster.local:6379'
 ```
 
-`DATABASE_URL` i `ACCESS_TOKEN_SECRET` to zmienne, których wymaga proces backendu. `DATABASE_URL` wklej z `tmp/postgres.txt`. Wartości nie commituj. `VALKEY_URL` jest opcjonalny. Bez niego proces startuje, ale nie ogłasza się w katalogu instancji. Po zapisie operator odświeża Secret w ciągu `refreshAfter` (30 s) i restartuje Deployment.
+Opcjonalne są tylko `VALKEY_URL` i `S3_ENDPOINT`. Bez którejkolwiek innej zmiennej pod wpada w `CrashLoopBackOff`. `CLIENT_ORIGIN` to adres frontendu, z którego backend przyjmuje żądania. `DATABASE_URL` wklej z `tmp/postgres.txt`. Wartości nie commituj. Bez `VALKEY_URL` repliki działają, ale nie widzą się nawzajem. Po zapisie operator odświeża Secret w ciągu `refreshAfter` (30 s) i restartuje Deployment.
+
+## Kolejność synchronizacji backendu
+
+Argo CD stosuje `cluster/apps/backend` falami (`argocd.argoproj.io/sync-wave`). Następna fala rusza dopiero po udanej poprzedniej.
+
+| Fala | Co                                                                |
+| ---- | ----------------------------------------------------------------- |
+| `-1` | Konto usługi, logowanie do Vault, sekret, ConfigMapa              |
+| `0`  | Job `atlas-migrate`: migracje bazy                                |
+| `1`  | Job `database-seed`: dane początkowe, na razie role i uprawnienia |
+| `2`  | Deployment backendu                                               |
+
+Seed wyłącza `SEED_ENABLED: "false"` w `cluster/apps/backend/config/seed.yaml`. Job wtedy kończy się od razu i nic nie zapisuje. Bez ról w bazie nie działa rejestracja.
 
 ## Valkey
 
