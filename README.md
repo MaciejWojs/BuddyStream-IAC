@@ -31,10 +31,10 @@ mise install
 
 ## Floci
 
-Emulator leży w repozytorium backendu: `backend/infra-local-emulator`.
+Emulator leży w katalogu `infra-local-emulator`.
 
 ```bash
-cd ../backend/infra-local-emulator
+cd infra-local-emulator
 docker compose up -d
 ```
 
@@ -128,7 +128,9 @@ Manifesty aplikacji trzymaj w gicie (katalog `cluster/`). Argo CD synchronizuje 
 
 Serwer Vault stoi w trybie dev: token roota to `root`, a KV v2 jest pod montowaniem `secret/`. Ten stan jest w pamięci poda `vault-0`. Restart poda albo `tofu destroy` kasuje metodę logowania, politykę i wpisany sekret. Komendy poniżej trzeba wtedy powtórzyć. Binding `vault-token-reviewer` zostaje, dopóki żyje klaster. Przy drugim `kubectl create` wystarczy komunikat, że binding już istnieje. `vault auth enable` przy istniejącej ścieżce `kubernetes` też można zignorować.
 
-Operator czyta `secret/data/backend` rolą `backend`. Rola dopuszcza konto `backend-sa` z namespace `main` i audience `vault`. Te wartości są w `cluster/backend/backend.yaml`. Bez TokenReview logowanie kończy się 403, operator nie tworzy Secret `backend-secrets`, a Deployment nie startuje.
+Operator czyta `secret/data/backend` rolą `backend`. Rola dopuszcza konto `backend-sa` z namespace `main` i audience `vault`. Te wartości są w `cluster/apps/backend/backend.yaml`. Bez TokenReview logowanie kończy się 403, operator nie tworzy Secret `backend-secrets`, a Deployment nie startuje.
+
+### 1. Dostęp operatora
 
 ```bash
 kubectl create clusterrolebinding vault-token-reviewer \
@@ -156,6 +158,9 @@ vault write auth/kubernetes/role/backend \
   policies=backend \
   ttl=1h
 '
+```
+
+### 2. Adres bazy
 
 CloudNativePG zapisuje konto aplikacji w sekrecie `database-cluster-app`. Pole `fqdn-uri` to gotowy `DATABASE_URL` dla podów spoza namespace `database`. Użytkownik i baza nazywają się `app`.
 
@@ -165,6 +170,11 @@ kubectl get secret -n database database-cluster-app -o jsonpath="{.data['fqdn-ur
 echo
 ```
 
+### 3. Sekret backendu
+
+Wartość `DATABASE_URL` wklej z `tmp/postgres.txt`. Wartości nie commituj.
+
+```bash
 kubectl exec -n vault vault-0 -- env \
   VAULT_ADDR=http://127.0.0.1:8200 \
   VAULT_TOKEN=root \
@@ -180,7 +190,7 @@ kubectl exec -n vault vault-0 -- env \
   VALKEY_URL='redis://valkey.valkey.svc.cluster.local:6379'
 ```
 
-Opcjonalne są tylko `VALKEY_URL` i `S3_ENDPOINT`. Bez którejkolwiek innej zmiennej pod wpada w `CrashLoopBackOff`. `CLIENT_ORIGIN` to adres frontendu, z którego backend przyjmuje żądania. `DATABASE_URL` wklej z `tmp/postgres.txt`. Wartości nie commituj. Bez `VALKEY_URL` repliki działają, ale nie widzą się nawzajem. Po zapisie operator odświeża Secret w ciągu `refreshAfter` (30 s) i restartuje Deployment.
+Opcjonalne są tylko `VALKEY_URL` i `S3_ENDPOINT`. Bez którejkolwiek innej zmiennej pod wpada w `CrashLoopBackOff`. `CLIENT_ORIGIN` to adres frontendu, z którego backend przyjmuje żądania. Bez `VALKEY_URL` repliki działają, ale nie widzą się nawzajem. Po zapisie operator odświeża Secret w ciągu `refreshAfter` (30 s) i restartuje Deployment.
 
 ## Kolejność synchronizacji backendu
 
