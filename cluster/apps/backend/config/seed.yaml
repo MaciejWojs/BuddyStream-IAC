@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.32.1-standalone-strict/configmap-v1.json
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: database-seed-config
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+data:
+  # "false" turns the seed off: the job still runs, but changes nothing.
+  SEED_ENABLED: "true"
