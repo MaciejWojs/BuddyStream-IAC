@@ -205,6 +205,25 @@ Argo CD stosuje `cluster/apps/backend` falami (`argocd.argoproj.io/sync-wave`). 
 
 Seed wyłącza `SEED_ENABLED: "false"` w `cluster/apps/backend/config/seed.yaml`. Job wtedy kończy się od razu i nic nie zapisuje. Bez ról w bazie nie działa rejestracja.
 
+## Frontend
+
+Argo CD bierze frontend z `cluster/apps/frontend`: dwie repliki i usługa `frontend-service` na porcie 3001. Nie ma sekretów, więc nie korzysta z Vault. Adresy są w `env` Deploymentu:
+
+| Zmienna                   | Kto jej używa                 | Wartość lokalnie                        |
+| ------------------------- | ----------------------------- | --------------------------------------- |
+| `NUXT_API_BASE`           | serwer Nuxt, wewnątrz klastra | `http://backend-service:3000/api/v1`    |
+| `NUXT_PUBLIC_API_BASE`    | przeglądarka                  | `http://localhost:3000/api/v1`          |
+| `NUXT_PUBLIC_ASSETS_BASE` | przeglądarka, obrazy z S3     | `http://localhost:4566/platforma-local` |
+
+Przeglądarka łączy się z backendem bezpośrednio, więc lokalnie trzeba wystawić obie usługi, każdą w osobnym terminalu:
+
+```bash
+kubectl port-forward -n main svc/frontend-service 3001:3001
+kubectl port-forward -n main svc/backend-service 3000:3000
+```
+
+Strona jest wtedy na [http://localhost:3001](http://localhost:3001). Ten sam adres musi być w `CLIENT_ORIGIN` w sekrecie backendu.
+
 ## Valkey
 
 Jedna replika Valkey 8.1 stoi w namespace `valkey`. Argo CD bierze ją z `cluster/platform/valkey`. Usługa jest tylko wewnątrz klastra, na porcie 6379, bez hasła. Dyskiem jest wolumen 1 Gi (`appendonly`). Adres dla backendu:
