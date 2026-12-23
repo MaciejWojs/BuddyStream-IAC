@@ -1,0 +1,71 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.32.1-standalone-strict/deployment-apps-v1.json
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend-deployment
+  labels:
+    app: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: frontend
+          image: ghcr.io/maciejwojs/buddy-stream-frontend:0.0.1
+          env:
+            # The Nuxt server asks the backend inside the cluster.
+            - name: NUXT_API_BASE
+              value: http://backend-service:3000/api/v1
+            # The browser cannot see the cluster, so it gets public addresses.
+            - name: NUXT_PUBLIC_API_BASE
+              value: http://localhost:3000/api/v1
+            - name: NUXT_PUBLIC_ASSETS_BASE
+              value: http://localhost:4566/platforma-local
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+              ephemeral-storage: "64Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+              ephemeral-storage: "128Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - containerPort: 3001
+          # A static file: pages also depend on the backend, and a restart would not repair it.
+          livenessProbe:
+            httpGet:
+              path: /robots.txt
+              port: 3001
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /robots.txt
+              port: 3001
+            periodSeconds: 5
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.32.1-standalone-strict/service-v1.json
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-service
+spec:
+  selector:
+    app: frontend
+  ports:
+    - protocol: TCP
+      port: 3001
+      targetPort: 3001
