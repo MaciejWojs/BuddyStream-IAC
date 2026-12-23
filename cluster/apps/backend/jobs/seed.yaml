@@ -14,7 +14,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: seed
-          image: ghcr.io/maciejwojs/buddy-stream-backend:0.0.16
+          image: ghcr.io/maciejwojs/buddy-stream-backend:0.0.17
           workingDir: /backend
           resources:
             requests:
