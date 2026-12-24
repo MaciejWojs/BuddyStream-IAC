@@ -94,3 +94,15 @@ variable "api_gateway_certificate_arn" {
   type        = string
   default     = null
 }
+
+variable "enable_recordings" {
+  description = "Tworzy bucket na nagrania, konfigurację nagrywania IVS i CloudFront. Tylko na prawdziwym AWS, bo Floci nie ma IVS."
+  type        = bool
+  default     = false
+}
+
+variable "recordings_retention_days" {
+  description = "Po ilu dniach S3 kasuje nagranie."
+  type        = number
+  default     = 30
+}
