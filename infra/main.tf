@@ -11,6 +11,17 @@ module "s3" {
   environment   = var.environment
 }
 
+module "recordings" {
+  count  = var.enable_recordings ? 1 : 0
+  source = "./modules/recordings"
+
+  name           = "${var.project}-${var.environment}-recordings"
+  retention_days = var.recordings_retention_days
+  force_destroy  = var.force_destroy
+  project        = var.project
+  environment    = var.environment
+}
+
 module "eks" {
   count  = var.enable_eks ? 1 : 0
   source = "./modules/eks"
