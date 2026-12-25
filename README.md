@@ -104,7 +104,18 @@ mise exec -- tofu apply -state=terraform.dev.tfstate -var-file=envs/dev.tfvars
 | -------------------------- | -------------------------------------------------------------------------------------------- |
 | Prywatny bucket S3         | Tu IVS zapisuje nagrania. S3 kasuje je po `recordings_retention_days` dniach (domyślnie 30). |
 | Konfiguracja nagrywania    | Jej ARN podaje się przy tworzeniu kanału IVS. Przerwa do 30 s nie dzieli nagrania.           |
-| CloudFront z dostępem OAC  | Jedyna droga do plików. Adres jest w outputcie `recordings_url`.                             |
+| CloudFront z dostępem OAC  | Jedyna publiczna droga do plików. Adres jest w outputcie `recordings_url`.                   |
+| Polityka IAM               | Pozwala backendowi czytać nagrania z bucketa.                                                |
+
+Backend dostaje wartości z outputów:
+
+| Zmienna backendu                  | Output                         |
+| --------------------------------- | ------------------------------ |
+| `IVS_RECORDING_CONFIGURATION_ARN` | `recordings_configuration_arn` |
+| `RECORDINGS_BUCKET`               | `recordings_bucket_name`       |
+| `RECORDINGS_URL`                  | `recordings_url`               |
+
+Tożsamość, z którą działa backend, musi mieć podpiętą politykę z `recordings_read_policy_arn`. Obejmuje ona tylko nagrania, uprawnienia do IVS trzeba nadać osobno. Profil `buddystream` ma pełny dostęp i jej nie potrzebuje.
 
 IVS nie pozwala zmienić konfiguracji nagrywania. Zmiana jej ustawień tworzy nową, a istniejące kanały trzeba przepiąć na nowy ARN. Floci nie ma IVS, więc na `local` flaga zostaje wyłączona.
 
