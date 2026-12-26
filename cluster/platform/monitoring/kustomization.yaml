@@ -1,0 +1,10 @@
+resources:
+  - monitors.yaml
+configMapGenerator:
+  - name: dashboard-buddystream
+    files:
+      - dashboards/buddystream.json
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: "1"
