@@ -1,6 +1,31 @@
 server:
-  dev:
-    enabled: true
+  standalone:
+    # The seal block lets Vault unlock itself after a restart.
+    # On AWS remove the endpoint and the test keys: the pod gets a role instead.
+    config: |
+      ui = true
 
+      listener "tcp" {
+        tls_disable = 1
+        address = "[::]:8200"
+        cluster_address = "[::]:8201"
+      }
+
+      storage "file" {
+        path = "/vault/data"
+      }
+
+      seal "awskms" {
+        region     = "eu-central-1"
+        kms_key_id = "alias/platforma-local-vault"
+        endpoint   = "http://host.docker.internal:4566"
+      }
+  extraEnvironmentVars:
+    AWS_ACCESS_KEY_ID: test
+    AWS_SECRET_ACCESS_KEY: test
+  dataStorage:
+    size: 1Gi
+
+# Secrets come through the operator, not through sidecars.
 injector:
-  enabled: true
+  enabled: false
