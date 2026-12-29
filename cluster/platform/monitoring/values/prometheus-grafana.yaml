@@ -61,6 +61,11 @@ prometheusOperator:
     enabled: false
 
 prometheus:
+  # The token of the pod instead of a permanent one from a Secret, which the kubelet of Floci refuses.
+  controlPlaneScrapeClass:
+    enabled: true
+  serviceAccount:
+    createTokenSecret: false
   prometheusSpec:
     retention: 30d
     retentionSize: 4GB
