@@ -1,8 +1,16 @@
 locals {
-  # Kto może czytać który sekret.
+  # Kto może czytać które sekrety.
   readers = {
-    backend = { service_account = "backend-sa", namespace = "main" }
-    grafana = { service_account = "monitoring-grafana", namespace = "monitoring" }
+    backend = {
+      service_account = "backend-sa"
+      namespace       = "main"
+      paths           = ["secret/data/backend", "database/static-creds/backend"]
+    }
+    grafana = {
+      service_account = "monitoring-grafana"
+      namespace       = "monitoring"
+      paths           = ["secret/data/grafana"]
+    }
   }
 }
 
@@ -24,12 +32,13 @@ resource "vault_kubernetes_auth_backend_config" "this" {
 resource "vault_policy" "reader" {
   for_each = local.readers
 
-  name   = each.key
-  policy = <<-EOT
-    path "${vault_mount.secret.path}/data/${each.key}" {
+  name = each.key
+  policy = join("\n", [for path in each.value.paths : <<-EOT
+    path "${path}" {
       capabilities = ["read"]
     }
   EOT
+  ])
 }
 
 resource "vault_kubernetes_auth_backend_role" "reader" {

@@ -174,10 +174,11 @@ Vault trzyma dane na wolumenie i po restarcie poda odblokowuje się sam kluczem 
 
 Operator (Vault Secrets Operator) robi z sekretów Vault zwykłe Secrety Kubernetesa:
 
-| Sekret w Vault   | Kto czyta                                     | Secret                       |
-| ---------------- | --------------------------------------------- | ---------------------------- |
-| `secret/backend` | `backend-sa` w namespace `main`               | `backend-secrets`            |
-| `secret/grafana` | `monitoring-grafana` w namespace `monitoring` | `grafana-admin`              |
+| Sekret w Vault                  | Kto czyta                                     | Secret             |
+| ------------------------------- | --------------------------------------------- | ------------------ |
+| `secret/backend`                | `backend-sa` w namespace `main`               | `backend-secrets`  |
+| `database/static-creds/backend` | `backend-sa` w namespace `main`               | `backend-database` |
+| `secret/grafana`                | `monitoring-grafana` w namespace `monitoring` | `grafana-admin`    |
 
 ### 1. Pierwsze uruchomienie
 
@@ -190,43 +191,61 @@ kubectl exec -n vault vault-0 -- vault operator init -format=json > tmp/vault-in
 
 Plik zawiera token roota i klucze odzyskiwania. Nie da się ich pobrać drugi raz, więc zachowaj kopię poza repozytorium.
 
-Metodę logowania, polityki, role i hasło Grafany opisuje OpenTofu w `infra/vault`:
+Zostaw w osobnym terminalu:
 
 ```bash
 kubectl port-forward -n vault svc/vault 8200:8200
 ```
 
-W drugim terminalu:
+W drugim terminalu, do końca kroku 4:
 
 ```bash
 export VAULT_ADDR=http://localhost:8200
 export VAULT_TOKEN="$(yq -r .root_token < tmp/vault-init.json)"
+export TF_VAR_vault_database_password="$(openssl rand -hex 24)"
+```
+
+### 2. Konta w bazie
+
+Backend łączy się kontem `backend`, którego hasło zmienia Vault. Konto działa jako `app`, więc tabele mają jednego właściciela. Z istniejących kont `vault` może zmieniać tylko `backend`.
+
+```bash
+kubectl exec -i -n database "$(kubectl get pod -n database -l cnpg.io/instanceRole=primary -o name)" -c postgres -- \
+  psql -d app -v ON_ERROR_STOP=1 <<SQL
+CREATE ROLE backend LOGIN IN ROLE app;
+ALTER ROLE backend SET role TO app;
+CREATE ROLE vault LOGIN CREATEROLE PASSWORD '$TF_VAR_vault_database_password';
+GRANT backend TO vault WITH ADMIN TRUE, INHERIT FALSE, SET FALSE;
+SQL
+```
+
+### 3. Konfiguracja Vault
+
+Metodę logowania, polityki, role, hasło Grafany i zmianę hasła bazy opisuje OpenTofu w `infra/vault`:
+
+```bash
 cd infra/vault
 mise exec -- tofu init
 mise exec -- tofu apply
+cd -
+```
+
+Potem Vault zmienia też własne hasło do bazy, więc nikt inny go nie zna:
+
+```bash
+kubectl exec -n vault vault-0 -- env VAULT_TOKEN="$VAULT_TOKEN" vault write -f database/rotate-root/postgres
 ```
 
 Ta konfiguracja ma własny stan. Kolejny sekret dla usługi to nowy wpis w `readers`. Po postawieniu klastra od nowa skasuj stary `infra/vault/terraform.tfstate`, bo opisuje Vault, którego już nie ma.
 
-### 2. Adres bazy
+### 4. Sekret backendu
 
-CloudNativePG zapisuje konto aplikacji w sekrecie `database-cluster-app`. Pole `fqdn-uri` to gotowy `DATABASE_URL` dla podów spoza namespace `database`. Użytkownik i baza nazywają się `app`.
-
-```bash
-mkdir -p tmp/
-kubectl get secret -n database database-cluster-app -o jsonpath="{.data['fqdn-uri']}" | base64 -d | tee tmp/postgres.txt
-echo
-```
-
-### 3. Sekret backendu
-
-Wartość `DATABASE_URL` wklej z `tmp/postgres.txt`. Wartości nie commituj. `VAULT_TOKEN` jak w kroku 1.
+Wartości nie commituj.
 
 ```bash
 kubectl exec -n vault vault-0 -- env \
   VAULT_TOKEN="$VAULT_TOKEN" \
   vault kv put secret/backend \
-  DATABASE_URL='postgresql://app:HASLO@database-cluster-rw.database.svc.cluster.local:5432/app' \
   ACCESS_TOKEN_SECRET='min-15-znakow' \
   CLIENT_ORIGIN='http://localhost:3001' \
   S3_ACCESS_KEY_ID='test' \
@@ -239,13 +258,30 @@ kubectl exec -n vault vault-0 -- env \
 
 Opcjonalne są tylko `VALKEY_URL` i `S3_ENDPOINT`. Bez którejkolwiek innej zmiennej pod wpada w `CrashLoopBackOff`. `CLIENT_ORIGIN` to adres frontendu, z którego backend przyjmuje żądania. Bez `VALKEY_URL` repliki działają, ale nie widzą się nawzajem. Po zapisie operator odświeża Secret w ciągu `refreshAfter` (30 s) i restartuje Deployment.
 
+### Zmiana hasła bazy
+
+Hasło konta `backend` zmienia się co tydzień, w poniedziałek o 3:00 UTC (`database_rotation_schedule` w `infra/vault/variables.tf`). Operator zapisuje wtedy nowy `DATABASE_URL` i restartuje backend. Otwarte połączenia działają dalej, a w próbie ze zmianą co minutę nie przepadło żadne żądanie.
+
+Do prób można ją przyspieszyć:
+
+```bash
+mise exec -- tofu apply -var 'database_rotation_schedule=*/2 * * * *'
+```
+
+Natychmiastowa zmiana, na przykład po wycieku. Operator czeka na termin z harmonogramu, więc trzeba go obudzić adnotacją:
+
+```bash
+kubectl exec -n vault vault-0 -- env VAULT_TOKEN="$VAULT_TOKEN" vault write -f database/rotate-role/backend
+kubectl annotate vaultdynamicsecret -n main backend-database rotated="$(date +%s)" --overwrite
+```
+
 ## Kolejność synchronizacji backendu
 
 Argo CD stosuje `cluster/apps/backend` falami (`argocd.argoproj.io/sync-wave`). Następna fala rusza dopiero po udanej poprzedniej.
 
 | Fala | Co                                                                |
 | ---- | ----------------------------------------------------------------- |
-| `-1` | Konto usługi, logowanie do Vault, sekret, ConfigMapa              |
+| `-1` | Konto usługi, logowanie do Vault, sekrety, ConfigMapa             |
 | `0`  | Job `atlas-migrate`: migracje bazy                                |
 | `1`  | Job `database-seed`: dane początkowe, na razie role i uprawnienia |
 | `2`  | Deployment backendu                                               |
