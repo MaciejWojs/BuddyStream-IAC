@@ -75,3 +75,8 @@ output "recordings_url" {
   description = "Adres CloudFront z nagraniami."
   value       = one(module.recordings[*].url)
 }
+
+output "recordings_read_policy_arn" {
+  description = "Polityka IAM z odczytem nagrań dla backendu."
+  value       = one(module.recordings[*].read_policy_arn)
+}

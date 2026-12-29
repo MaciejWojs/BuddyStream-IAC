@@ -119,3 +119,25 @@ resource "aws_s3_bucket_policy" "recordings" {
   bucket = aws_s3_bucket.recordings.id
   policy = data.aws_iam_policy_document.cloudfront_read.json
 }
+
+data "aws_iam_policy_document" "backend_read" {
+  statement {
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.recordings.arn}/*"]
+  }
+
+  # Bez warunku na prefiks: S3 odpowiada 404 na brak pliku tylko temu, kto może listować bucket. Inaczej zwraca 403,
+  # a backend rozpoznaje po 404, że nagranie jeszcze trwa.
+  statement {
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.recordings.arn]
+  }
+}
+
+# Sama polityka, bez roli i kluczy. Podpina się ją do tożsamości, z którą działa backend.
+resource "aws_iam_policy" "backend_read" {
+  name        = "${var.name}-read"
+  description = "Odczyt nagran przez backend"
+  policy      = data.aws_iam_policy_document.backend_read.json
+  tags        = local.tags
+}

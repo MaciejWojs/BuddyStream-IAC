@@ -12,3 +12,8 @@ output "url" {
   description = "Adres CloudFront, z którego odtwarza się nagrania."
   value       = "https://${aws_cloudfront_distribution.recordings.domain_name}"
 }
+
+output "read_policy_arn" {
+  description = "Polityka IAM z odczytem nagrań, do podpięcia do tożsamości backendu."
+  value       = aws_iam_policy.backend_read.arn
+}
