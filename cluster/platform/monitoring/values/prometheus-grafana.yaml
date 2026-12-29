@@ -87,23 +87,14 @@ prometheus:
               storage: 5Gi
 
 grafana:
-  # Reachable only through port-forward, so access to the cluster replaces the password.
-  env:
-    GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+  admin:
+    # From Vault, see grafana-password.yaml.
+    existingSecret: grafana-admin
   grafana.ini:
     analytics:
       reporting_enabled: false
-    auth:
-      disable_login_form: true
-    auth.anonymous:
-      enabled: true
-      # Viewers cannot open Explore, where the logs are.
-      org_role: Editor
   defaultDashboardsTimezone: browser
   sidecar:
-    dashboards:
-      # Reloading needs an administrator. Grafana checks the files on its own.
-      skipReload: true
     datasources:
       enabled: false
   datasources:

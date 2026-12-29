@@ -15,6 +15,7 @@ Przy `environment = local` i `enable_eks = true`:
 | VPC i dwie podsieci | `10.0.0.0/16`, strefy `a` i `b`    | Provider `aws_eks_cluster` wymaga podsieci. Sieć jest pusta.    |
 | Klaster EKS         | `platforma-local`, Kubernetes 1.31 | API na `https://localhost:<port>` (zakres 6500–6599).           |
 | REST API Gateway    | `platforma-local`, stage `local`   | Krótkie żądania HTTP, integracja `HTTP_PROXY` do backendu.      |
+| Klucz KMS           | `alias/platforma-local-vault`      | Vault odblokowuje się nim po restarcie. Powstaje razem z EKS.   |
 | Web ACL WAF         | `platforma-local`, zakres REGIONAL | Limit częstości i rozmiaru ciała. We Floci zapis konfiguracji.  |
 
 Na `dev` klaster i brama są wyłączone (`enable_eks = false`, `enable_api_gateway = false`), żeby apply nie zakładał prawdziwego EKS ani API Gateway w AWS.
@@ -167,41 +168,45 @@ kubectl get secret -n argocd argocd-initial-admin-secret -o jsonpath="{.data.pas
 
 Manifesty aplikacji trzymaj w gicie (katalog `cluster/`). Argo CD synchronizuje je do klastra. Zmiana obrazu to commit, nie `tofu apply`.
 
-## Sekrety backendu w Vault
+## Vault
 
-Serwer Vault stoi w trybie dev: token roota to `root`, a KV v2 jest pod montowaniem `secret/`. Ten stan jest w pamięci poda `vault-0`. Restart poda albo `tofu destroy` kasuje metodę logowania, politykę i wpisany sekret. Komendy poniżej trzeba wtedy powtórzyć. Binding `vault-token-reviewer` zostaje, dopóki żyje klaster. Przy drugim `kubectl create` wystarczy komunikat, że binding już istnieje. `vault auth enable` przy istniejącej ścieżce `kubernetes` też można zignorować.
+Vault trzyma dane na wolumenie i po restarcie poda odblokowuje się sam kluczem KMS. Klucz tworzy OpenTofu w katalogu `infra`, lokalnie w Floci. Skasowanie klucza albo danych Floci (`infra-local-emulator/data`) oznacza utratę wszystkich sekretów.
 
-Operator czyta `secret/data/backend` rolą `backend`. Rola dopuszcza konto `backend-sa` z namespace `main` i audience `vault`. Te wartości są w `cluster/apps/backend/backend.yaml`. Bez TokenReview logowanie kończy się 403, operator nie tworzy Secret `backend-secrets`, a Deployment nie startuje.
+Operator (Vault Secrets Operator) robi z sekretów Vault zwykłe Secrety Kubernetesa:
 
-### 1. Dostęp operatora
+| Sekret w Vault   | Kto czyta                                     | Secret                       |
+| ---------------- | --------------------------------------------- | ---------------------------- |
+| `secret/backend` | `backend-sa` w namespace `main`               | `backend-secrets`            |
+| `secret/grafana` | `monitoring-grafana` w namespace `monitoring` | `grafana-admin`              |
+
+### 1. Pierwsze uruchomienie
+
+Raz na nowy klaster. Do inicjalizacji pod `vault-0` nie jest gotowy, a Grafana i backend czekają na sekrety.
 
 ```bash
-kubectl create clusterrolebinding vault-token-reviewer \
-  --clusterrole=system:auth-delegator \
-  --serviceaccount=vault:vault
-
-kubectl exec -n vault -i vault-0 -- sh -c 'VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN=root vault policy write backend -' <<'EOF'
-path "secret/data/backend" {
-  capabilities = ["read"]
-}
-EOF
-
-kubectl exec -n vault vault-0 -- sh -c '
-VAULT_ADDR=http://127.0.0.1:8200
-VAULT_TOKEN=root
-vault auth enable kubernetes
-vault write auth/kubernetes/config \
-  kubernetes_host="https://${KUBERNETES_SERVICE_HOST}:${KUBERNETES_SERVICE_PORT}" \
-  token_reviewer_jwt="$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)" \
-  kubernetes_ca_cert=@/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
-vault write auth/kubernetes/role/backend \
-  bound_service_account_names=backend-sa \
-  bound_service_account_namespaces=main \
-  bound_audiences=vault \
-  policies=backend \
-  ttl=1h
-'
+mkdir -p tmp/
+kubectl exec -n vault vault-0 -- vault operator init -format=json > tmp/vault-init.json
 ```
+
+Plik zawiera token roota i klucze odzyskiwania. Nie da się ich pobrać drugi raz, więc zachowaj kopię poza repozytorium.
+
+Metodę logowania, polityki, role i hasło Grafany opisuje OpenTofu w `infra/vault`:
+
+```bash
+kubectl port-forward -n vault svc/vault 8200:8200
+```
+
+W drugim terminalu:
+
+```bash
+export VAULT_ADDR=http://localhost:8200
+export VAULT_TOKEN="$(yq -r .root_token < tmp/vault-init.json)"
+cd infra/vault
+mise exec -- tofu init
+mise exec -- tofu apply
+```
+
+Ta konfiguracja ma własny stan. Kolejny sekret dla usługi to nowy wpis w `readers`. Po postawieniu klastra od nowa skasuj stary `infra/vault/terraform.tfstate`, bo opisuje Vault, którego już nie ma.
 
 ### 2. Adres bazy
 
@@ -215,12 +220,11 @@ echo
 
 ### 3. Sekret backendu
 
-Wartość `DATABASE_URL` wklej z `tmp/postgres.txt`. Wartości nie commituj.
+Wartość `DATABASE_URL` wklej z `tmp/postgres.txt`. Wartości nie commituj. `VAULT_TOKEN` jak w kroku 1.
 
 ```bash
 kubectl exec -n vault vault-0 -- env \
-  VAULT_ADDR=http://127.0.0.1:8200 \
-  VAULT_TOKEN=root \
+  VAULT_TOKEN="$VAULT_TOKEN" \
   vault kv put secret/backend \
   DATABASE_URL='postgresql://app:HASLO@database-cluster-rw.database.svc.cluster.local:5432/app' \
   ACCESS_TOKEN_SECRET='min-15-znakow' \
@@ -293,7 +297,13 @@ Wyłączone są też Alertmanager i alerty, bo nikt ich nie odbiera.
 kubectl port-forward -n monitoring svc/monitoring-grafana 3002:80
 ```
 
-Grafana jest wtedy na [http://localhost:3002](http://localhost:3002). Nie ma logowania ani hasła: z zewnątrz klastra dostęp daje tylko `port-forward`. Przed wystawieniem jej publicznie trzeba logowanie włączyć.
+Grafana jest wtedy na [http://localhost:3002](http://localhost:3002). Login to `admin`, a hasło losuje i przechowuje Vault:
+
+```bash
+kubectl get secret -n monitoring grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
+```
+
+Nowe hasło: zwiększ `grafana_password_version` w `infra/vault/variables.tf` i zrób tam `tofu apply`. Operator zrestartuje Grafanę w ciągu około minuty.
 
 Panel platformy to **BuddyStream**. Logi są też w zakładce Explore, źródło Loki, na przykład `{namespace="main", container="backend"} |= "failed"`.
 

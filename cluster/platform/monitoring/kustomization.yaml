@@ -1,4 +1,5 @@
 resources:
+  - grafana-password.yaml
   - monitors.yaml
 configMapGenerator:
   - name: dashboard-buddystream

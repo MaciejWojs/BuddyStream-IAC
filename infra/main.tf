@@ -33,6 +33,15 @@ module "eks" {
   environment        = var.environment
 }
 
+module "vault_seal" {
+  count  = var.enable_eks ? 1 : 0
+  source = "./modules/vault-seal"
+
+  name        = "${var.project}-${var.environment}"
+  project     = var.project
+  environment = var.environment
+}
+
 check "api_gateway_backend_url" {
   assert {
     condition     = !var.enable_api_gateway || try(length(trimspace(var.api_gateway_backend_url)) > 0, false)
