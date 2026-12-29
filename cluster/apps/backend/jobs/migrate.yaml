@@ -28,6 +28,8 @@ spec:
           envFrom:
             - secretRef:
                 name: backend-secrets
+            - secretRef:
+                name: backend-database
           command: ["/bin/sh", "-ec"]
           args:
             - |

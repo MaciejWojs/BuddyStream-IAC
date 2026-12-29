@@ -30,4 +30,6 @@ spec:
                 name: database-seed-config
             - secretRef:
                 name: backend-secrets
+            - secretRef:
+                name: backend-database
           command: ["/backend/app", "seed"]
