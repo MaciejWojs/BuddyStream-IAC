@@ -1,0 +1,48 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  project: platform
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 96.11.0
+      helm:
+        valueFiles:
+          - $values/cluster/platform/monitoring/values/prometheus-grafana.yaml
+    - repoURL: https://grafana-community.github.io/helm-charts
+      chart: loki
+      targetRevision: 22.8.0
+      helm:
+        releaseName: loki
+        valueFiles:
+          - $values/cluster/platform/monitoring/values/loki.yaml
+    - repoURL: https://grafana.github.io/helm-charts
+      chart: alloy
+      targetRevision: 1.17.0
+      helm:
+        releaseName: alloy
+        valueFiles:
+          - $values/cluster/platform/monitoring/values/alloy.yaml
+    - repoURL: https://github.com/MaciejWojs/BuddyStream-IAC.git
+      targetRevision: HEAD
+      path: cluster/platform/monitoring
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      # The Prometheus definitions do not fit in the annotation of a regular apply.
+      - ServerSideApply=true
+    retry:
+      refresh: true
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true

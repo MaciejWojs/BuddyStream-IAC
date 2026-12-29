@@ -1,0 +1,138 @@
+fullnameOverride: monitoring
+
+# Alerts have no recipient, so only the rules that the dashboards read stay.
+alertmanager:
+  enabled: false
+defaultRules:
+  rules:
+    alertmanager: false
+    configReloaders: false
+    etcd: false
+    general: false
+    kubeApiserverAvailability: false
+    kubeApiserverBurnrate: false
+    kubeApiserverHistogram: false
+    kubeApiserverSlos: false
+    kubeControllerManager: false
+    kubeProxy: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeStateMetrics: false
+    kubernetesApps: false
+    kubernetesResources: false
+    kubernetesStorage: false
+    kubernetesSystem: false
+    network: false
+    nodeExporterAlerting: false
+    prometheus: false
+    prometheusOperator: false
+    windows: false
+
+# The control plane belongs to EKS, and k3s does not expose its parts separately.
+coreDns:
+  enabled: false
+kubeApiServer:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+kubeScheduler:
+  enabled: false
+
+nodeExporter:
+  operatingSystems:
+    aix:
+      enabled: false
+    darwin:
+      enabled: false
+prometheus-node-exporter:
+  hostRootFsMount:
+    # The local node is a container, and its root is not a shared mount.
+    mountPropagation: None
+
+prometheusOperator:
+  # They only check rules and monitors written by hand.
+  admissionWebhooks:
+    enabled: false
+  tls:
+    enabled: false
+
+prometheus:
+  prometheusSpec:
+    retention: 30d
+    retentionSize: 4GB
+    # Otherwise only monitors with the label of this chart are read.
+    podMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 400Mi
+      limits:
+        memory: 1Gi
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 5Gi
+
+grafana:
+  # Reachable only through port-forward, so access to the cluster replaces the password.
+  env:
+    GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+  grafana.ini:
+    analytics:
+      reporting_enabled: false
+    auth:
+      disable_login_form: true
+    auth.anonymous:
+      enabled: true
+      # Viewers cannot open Explore, where the logs are.
+      org_role: Editor
+  defaultDashboardsTimezone: browser
+  sidecar:
+    dashboards:
+      # Reloading needs an administrator. Grafana checks the files on its own.
+      skipReload: true
+    datasources:
+      enabled: false
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          uid: prometheus
+          url: http://monitoring-prometheus:9090
+          isDefault: true
+          jsonData:
+            httpMethod: POST
+            timeInterval: 30s
+        - name: Loki
+          type: loki
+          uid: loki
+          url: http://loki:3100
+  dashboardProviders:
+    downloaded.yaml:
+      apiVersion: 1
+      providers:
+        - name: downloaded
+          type: file
+          options:
+            path: /var/lib/grafana/dashboards/downloaded
+  dashboards:
+    downloaded:
+      cloudnative-pg:
+        gnetId: 20417
+        revision: 5
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+    limits:
+      memory: 512Mi

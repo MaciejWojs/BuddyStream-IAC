@@ -275,6 +275,32 @@ Jedna replika Valkey 8.1 stoi w namespace `valkey`. Argo CD bierze ją z `cluste
 redis://valkey.valkey.svc.cluster.local:6379
 ```
 
+## Monitoring
+
+Argo CD bierze z `cluster/platform/monitoring` zestaw LGTM bez części, które tu nic nie wnoszą:
+
+| Część      | Stan                                                                  |
+| ---------- | --------------------------------------------------------------------- |
+| Prometheus | Metryki backendu, PostgreSQL, podów i węzła. Trzyma 30 dni.           |
+| Loki       | Logi wszystkich podów, zbiera je Alloy. Trzyma 7 dni.                 |
+| Grafana    | Panele z gita, zmiany zrobione w przeglądarce się nie zapisują.       |
+| Mimir      | Brak. To Prometheus na wiele instancji, a tu wystarcza jedna.         |
+| Tempo      | Brak. Backend nie wysyła śladów (trace).                              |
+
+Wyłączone są też Alertmanager i alerty, bo nikt ich nie odbiera.
+
+```bash
+kubectl port-forward -n monitoring svc/monitoring-grafana 3002:80
+```
+
+Grafana jest wtedy na [http://localhost:3002](http://localhost:3002). Nie ma logowania ani hasła: z zewnątrz klastra dostęp daje tylko `port-forward`. Przed wystawieniem jej publicznie trzeba logowanie włączyć.
+
+Panel platformy to **BuddyStream**. Logi są też w zakładce Explore, źródło Loki, na przykład `{namespace="main", container="backend"} |= "failed"`.
+
+Żeby zmienić panel, wyeksportuj go z Grafany jako JSON i podmień plik w `cluster/platform/monitoring/dashboards`. Nowy plik trzeba dopisać w `kustomization.yaml`.
+
+Backend podaje metryki na porcie 9464, który włącza `METRICS_PORT`. Obraz 0.1.0 jeszcze ich nie ma, więc do następnego wydania Prometheus pokazuje te cele jako niedostępne.
+
 ## Destroy
 
 Task **destroy infrastructure** kasuje bucket i klaster. Sam klaster, bez bucketa:

@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/monitoring.coreos.com/podmonitor_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: backend
+spec:
+  namespaceSelector:
+    matchNames: [main]
+  selector:
+    matchLabels:
+      app: backend
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 15s
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/monitoring.coreos.com/podmonitor_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: database
+spec:
+  namespaceSelector:
+    matchNames: [database]
+  selector:
+    matchLabels:
+      cnpg.io/cluster: database-cluster
+  podMetricsEndpoints:
+    - port: metrics

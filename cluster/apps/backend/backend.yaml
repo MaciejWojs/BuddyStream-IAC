@@ -56,8 +56,14 @@ spec:
               cpu: "500m"
               memory: "512Mi"
               ephemeral-storage: "512Mi"
+          env:
+            - name: METRICS_PORT
+              value: "9464"
           ports:
             - containerPort: 3000
+            # Not in the Service: only Prometheus reads it.
+            - name: metrics
+              containerPort: 9464
           # Checks no dependencies: a restart would not repair the database.
           livenessProbe:
             httpGet:
