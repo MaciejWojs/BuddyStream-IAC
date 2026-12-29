@@ -60,3 +60,18 @@ output "update_kubeconfig" {
     var.aws_s3_endpoint == null ? null : "--endpoint-url ${var.aws_s3_endpoint}",
   ])) : null
 }
+
+output "recordings_bucket_name" {
+  description = "Bucket na nagrania. Null, gdy enable_recordings = false."
+  value       = one(module.recordings[*].bucket_name)
+}
+
+output "recordings_configuration_arn" {
+  description = "ARN konfiguracji nagrywania dla backendu."
+  value       = one(module.recordings[*].configuration_arn)
+}
+
+output "recordings_url" {
+  description = "Adres CloudFront z nagraniami."
+  value       = one(module.recordings[*].url)
+}

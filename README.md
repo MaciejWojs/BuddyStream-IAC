@@ -66,7 +66,7 @@ api_gateway_certificate_arn = "arn:aws:acm:eu-central-1:000000000000:certificate
 
 ## Apply
 
-Z katalogu `infra`, albo taskiem VS Code **Deploy infrastructure** (wybór `local` albo `dev`):
+Z katalogu `infra`, albo taskiem VS Code **Deploy infrastructure local mock**:
 
 ```bash
 cd infra
@@ -75,6 +75,38 @@ mise exec -- tofu apply -var-file=envs/local.tfvars
 ```
 
 Po apply output `cluster_endpoint` pokazuje adres API, zwykle `https://localhost:6500`. Output `update_kubeconfig` to polecenie, które zapisuje ten adres w kubeconfigu.
+
+## Prawdziwe AWS (`dev`)
+
+Stan w `infra/terraform.tfstate` należy do Floci. `dev` musi mieć własny, dlatego każde polecenie dostaje `-state`. Bez tej flagi OpenTofu porówna `dev` z zasobami Floci i zechce je usunąć albo zastąpić.
+
+```hcl
+environment       = "dev"
+project           = "platforma"
+aws_region        = "eu-central-1"
+bucket_name       = "<wolna nazwa>"
+enable_recordings = true
+```
+
+`bucket_name` jest tu potrzebne, bo domyślne `platforma-dev` jest już zajęte w AWS przez kogoś innego.
+
+```bash
+cd infra
+export AWS_PROFILE=buddystream
+mise exec -- aws sts get-caller-identity
+mise exec -- tofu plan -state=terraform.dev.tfstate -var-file=envs/dev.tfvars
+mise exec -- tofu apply -state=terraform.dev.tfstate -var-file=envs/dev.tfvars
+```
+
+`enable_recordings = true` tworzy nagrywanie transmisji:
+
+| Zasób                      | Po co                                                                                        |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| Prywatny bucket S3         | Tu IVS zapisuje nagrania. S3 kasuje je po `recordings_retention_days` dniach (domyślnie 30). |
+| Konfiguracja nagrywania    | Jej ARN podaje się przy tworzeniu kanału IVS. Przerwa do 30 s nie dzieli nagrania.           |
+| CloudFront z dostępem OAC  | Jedyna droga do plików. Adres jest w outputcie `recordings_url`.                             |
+
+IVS nie pozwala zmienić konfiguracji nagrywania. Zmiana jej ustawień tworzy nową, a istniejące kanały trzeba przepiąć na nowy ARN. Floci nie ma IVS, więc na `local` flaga zostaje wyłączona.
 
 ## kubectl
 

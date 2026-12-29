@@ -2,11 +2,11 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Deploy infrastructure",
+      "label": "Deploy infrastructure local mock",
       "options": {
         "cwd": "${workspaceFolder}/infra"
       },
-      "command": "mise exec -- tofu apply -var-file=envs/${input:environment}.tfvars",
+      "command": "mise exec -- tofu apply -var-file=envs/local.tfvars",
       "type": "shell",
       "presentation": {
         "reveal": "always"
@@ -32,11 +32,11 @@
       }
     },
     {
-      "label": "destroy infrastructure",
+      "label": "destroy infrastructure local mock",
       "options": {
         "cwd": "${workspaceFolder}/infra"
       },
-      "command": "mise exec -- tofu destroy -var-file=envs/${input:environment}.tfvars",
+      "command": "mise exec -- tofu destroy -var-file=envs/local.tfvars",
       "type": "shell",
       "presentation": {
         "reveal": "always"
@@ -60,15 +60,6 @@
         "kind": "build",
         "isDefault": true
       }
-    },
-  ],
-  "inputs": [
-    {
-      "id": "environment",
-      "type": "pickString",
-      "options": ["local", "dev"],
-      "default": "local",
-      "description": "Enter the environment to deploy the infrastructure"
     }
   ]
 }
