@@ -77,6 +77,10 @@ url = "https://awscli.amazonaws.com/AWSCLIV2-2.43.4.pkg"
 checksum = "sha256:c6baf23f7a0edfc0eba62d4074a6a541fd291aa5eec296cb4e06f26b381097ac"
 url = "https://awscli.amazonaws.com/AWSCLIV2-2.43.4.pkg"
 
+[tools.aws."platforms.windows-x64"]
+checksum = "sha256:bf83ec3cd40367d18ce5b620c8d5932082480510c7f511517fa773c146ebe1a1"
+url = "https://awscli.amazonaws.com/AWSCLIV2-2.43.4.msi"
+
 [[tools.kubectl]]
 version = "1.37.3"
 backend = "aqua:kubernetes/kubernetes/kubectl"
