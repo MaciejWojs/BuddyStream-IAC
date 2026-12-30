@@ -8,6 +8,21 @@ output "bucket_arn" {
   value       = module.s3.bucket_arn
 }
 
+output "image_jobs_queue_url" {
+  description = "Kolejka zadań dla workera zdjęć."
+  value       = module.image_queues.jobs_url
+}
+
+output "image_results_queue_url" {
+  description = "Kolejka z odpowiedziami workera."
+  value       = module.image_queues.results_url
+}
+
+output "image_queues_policy_arn" {
+  description = "Polityka IAM z dostępem do kolejek, dla backendu i workera."
+  value       = module.image_queues.policy_arn
+}
+
 output "environment" {
   description = "Środowisko użyte przy tym apply."
   value       = var.environment

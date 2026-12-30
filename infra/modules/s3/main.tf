@@ -17,3 +17,21 @@ resource "aws_s3_bucket_cors_configuration" "main" {
     allowed_origins = ["*"]
   }
 }
+
+# Przyjęte zdjęcia czekają tu na workera, który je potem kasuje. Zostają tylko po błędzie.
+resource "aws_s3_bucket_lifecycle_configuration" "main" {
+  bucket = aws_s3_bucket.main.id
+
+  rule {
+    id     = "incoming"
+    status = "Enabled"
+
+    filter {
+      prefix = "incoming/"
+    }
+
+    expiration {
+      days = 1
+    }
+  }
+}

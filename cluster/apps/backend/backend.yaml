@@ -86,6 +86,8 @@ spec:
             # The application gives the database 2 s.
             timeoutSeconds: 3
           envFrom:
+            - configMapRef:
+                name: image-queues
             - secretRef:
                 name: backend-secrets
             - secretRef:

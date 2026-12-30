@@ -28,6 +28,9 @@ spec:
           envFrom:
             - configMapRef:
                 name: database-seed-config
+            # The seed does not use it, but the application checks all of its settings.
+            - configMapRef:
+                name: image-queues
             - secretRef:
                 name: backend-secrets
             - secretRef:
