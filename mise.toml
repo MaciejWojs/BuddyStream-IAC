@@ -1,6 +1,6 @@
 [tools]
-argocd = "3.6.4"
-aws = { version = "2.43.4", symlink_bins = "true" }
-kubectl = "1.37.3"
-opentofu = "1.13.11"
-yq = "4.54.3"
+argocd = "3.6.7"
+aws = { version = "2.44.9", symlink_bins = "true", platforms = { windows-arm64 = { bin_path = "Amazon/AWSCLIV2", url = "https://awscli.amazonaws.com/AWSCLIV2-{{ version }}.msi" }, windows-x64 = { bin_path = "Amazon/AWSCLIV2", url = "https://awscli.amazonaws.com/AWSCLIV2-{{ version }}.msi" } } }
+kubectl = "1.38.0"
+opentofu = "1.13.14"
+yq = "4.55.1"
