@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.32.1-standalone-strict/configmap-v1.json
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: image-queues
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+data:
+  # The outputs of `infra`, with the address of Floci that the pods can see.
+  IMAGE_JOBS_QUEUE_URL: http://host.docker.internal:4566/000000000000/platforma-local-image-jobs
+  IMAGE_RESULTS_QUEUE_URL: http://host.docker.internal:4566/000000000000/platforma-local-image-results

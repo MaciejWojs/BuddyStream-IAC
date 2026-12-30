@@ -11,6 +11,14 @@ module "s3" {
   environment   = var.environment
 }
 
+module "image_queues" {
+  source = "./modules/image-queues"
+
+  name        = "${var.project}-${var.environment}"
+  project     = var.project
+  environment = var.environment
+}
+
 module "recordings" {
   count  = var.enable_recordings ? 1 : 0
   source = "./modules/recordings"

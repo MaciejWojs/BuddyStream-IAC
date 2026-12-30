@@ -1,0 +1,72 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.32.1-standalone-strict/deployment-apps-v1.json
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: media-worker-deployment
+  labels:
+    app: media-worker
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  # More of them only make a long queue shorter. SQS gives each job to one.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: media-worker
+  template:
+    metadata:
+      labels:
+        app: media-worker
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: media-worker
+          image: ghcr.io/maciejwojs/buddy-stream-media-worker:0.5.0
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+              ephemeral-storage: "64Mi"
+            limits:
+              cpu: "500m"
+              # The largest image takes about 340 MB.
+              memory: "512Mi"
+              ephemeral-storage: "128Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 100
+            capabilities:
+              drop: ["ALL"]
+          envFrom:
+            - configMapRef:
+                name: image-queues
+          # Only the storage. The other secrets of the backend are not for the worker.
+          env:
+            - name: S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: S3_ACCESS_KEY_ID
+            - name: S3_BUCKET
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: S3_BUCKET
+            - name: S3_ENDPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: S3_ENDPOINT
+                  optional: true
+            - name: S3_REGION
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: S3_REGION
+            - name: S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: S3_SECRET_ACCESS_KEY

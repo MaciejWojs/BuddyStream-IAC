@@ -284,9 +284,15 @@ Argo CD stosuje `cluster/apps/backend` falami (`argocd.argoproj.io/sync-wave`). 
 | `-1` | Konto usługi, logowanie do Vault, sekrety, ConfigMapa             |
 | `0`  | Job `atlas-migrate`: migracje bazy                                |
 | `1`  | Job `database-seed`: dane początkowe, na razie role i uprawnienia |
-| `2`  | Deployment backendu                                               |
+| `2`  | Deployment backendu i workera zdjęć                               |
 
 Seed wyłącza `SEED_ENABLED: "false"` w `cluster/apps/backend/config/seed.yaml`. Job wtedy kończy się od razu i nic nie zapisuje. Bez ról w bazie nie działa rejestracja.
+
+## Worker zdjęć
+
+`media-worker` robi rozmiary wgranych zdjęć. Backend wysyła mu zadania przez SQS, a on odpowiada drugą kolejką. Obie tworzy moduł `infra/modules/image-queues`. Ich adresy są w `cluster/apps/backend/config/image-queues.yaml` i muszą zgadzać się z wyjściami `image_jobs_queue_url` i `image_results_queue_url`, z hostem widocznym z podów.
+
+Wiadomość, która nie udała się pięć razy, trafia do kolejki z końcówką `-failed` i czeka tam 14 dni. Klucz z sekretu backendu potrzebuje na prawdziwym AWS polityki `image_queues_policy_arn`.
 
 ## Frontend
 
