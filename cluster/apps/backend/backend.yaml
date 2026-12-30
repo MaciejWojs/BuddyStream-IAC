@@ -57,6 +57,9 @@ spec:
               memory: "512Mi"
               ephemeral-storage: "512Mi"
           env:
+            # The images in the alerts are loaded by OBS, which cannot see the cluster.
+            - name: ASSETS_URL
+              value: http://localhost:4566/platforma-local
             - name: METRICS_PORT
               value: "9464"
           # Until the Service stops sending it requests. Otherwise each restart loses a few.
