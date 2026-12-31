@@ -359,7 +359,7 @@ Panel platformy to **BuddyStream**. Logi są też w zakładce Explore, źródło
 
 Żeby zmienić panel, wyeksportuj go z Grafany jako JSON i podmień plik w `cluster/platform/monitoring/dashboards`. Nowy plik trzeba dopisać w `kustomization.yaml`.
 
-Backend podaje metryki na porcie 9464, który włącza `METRICS_PORT`. Obraz 0.1.0 jeszcze ich nie ma, więc do następnego wydania Prometheus pokazuje te cele jako niedostępne.
+Backend podaje metryki na porcie 9464, który włącza `METRICS_PORT`.
 
 ## Destroy
 
