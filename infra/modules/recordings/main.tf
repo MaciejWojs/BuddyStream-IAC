@@ -146,6 +146,12 @@ data "aws_iam_policy_document" "backend_read" {
     resources = ["${aws_s3_bucket.recordings.arn}/*/public.m3u8"]
   }
 
+  # Nadawca może usunąć swoje nagranie, zanim zrobi to S3.
+  statement {
+    actions   = ["s3:DeleteObject"]
+    resources = ["${aws_s3_bucket.recordings.arn}/*"]
+  }
+
   # Bez warunku na prefiks: S3 odpowiada 404 na brak pliku tylko temu, kto może listować bucket. Inaczej zwraca 403,
   # a backend rozpoznaje po 404, że nagranie jeszcze trwa.
   statement {
