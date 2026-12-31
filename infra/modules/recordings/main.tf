@@ -140,6 +140,12 @@ data "aws_iam_policy_document" "backend_read" {
     resources = ["${aws_s3_bucket.recordings.arn}/*"]
   }
 
+  # Backend zapisuje listy odtwarzania bez części, którą widział tylko nadawca.
+  statement {
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.recordings.arn}/*/public.m3u8"]
+  }
+
   # Bez warunku na prefiks: S3 odpowiada 404 na brak pliku tylko temu, kto może listować bucket. Inaczej zwraca 403,
   # a backend rozpoznaje po 404, że nagranie jeszcze trwa.
   statement {
@@ -151,7 +157,7 @@ data "aws_iam_policy_document" "backend_read" {
 # Sama polityka, bez roli i kluczy. Podpina się ją do tożsamości, z którą działa backend.
 resource "aws_iam_policy" "backend_read" {
   name        = "${var.name}-read"
-  description = "Odczyt nagran przez backend"
+  description = "Odczyt nagran i zapis list odtwarzania przez backend"
   policy      = data.aws_iam_policy_document.backend_read.json
   tags        = local.tags
 }
