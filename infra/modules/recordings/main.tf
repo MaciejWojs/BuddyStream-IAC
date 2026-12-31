@@ -39,10 +39,6 @@ resource "aws_ivs_recording_configuration" "main" {
     }
   }
 
-  thumbnail_configuration {
-    recording_mode = "DISABLED"
-  }
-
   lifecycle {
     create_before_destroy = true
   }
