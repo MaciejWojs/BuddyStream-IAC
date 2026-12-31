@@ -55,8 +55,26 @@ data "aws_cloudfront_cache_policy" "optimized" {
   name = "Managed-CachingOptimized"
 }
 
-data "aws_cloudfront_response_headers_policy" "cors" {
-  name = "Managed-SimpleCORS"
+# Gotowa Managed-SimpleCORS nie dodaje nagłówka, gdy żądanie ma np. `Priority`, a Chrome go wysyła.
+resource "aws_cloudfront_response_headers_policy" "cors" {
+  name = "${var.name}-cors"
+
+  cors_config {
+    access_control_allow_credentials = false
+    origin_override                  = true
+
+    access_control_allow_headers {
+      items = ["*"]
+    }
+
+    access_control_allow_methods {
+      items = ["GET", "HEAD"]
+    }
+
+    access_control_allow_origins {
+      items = ["*"]
+    }
+  }
 }
 
 resource "aws_cloudfront_distribution" "recordings" {
@@ -77,7 +95,7 @@ resource "aws_cloudfront_distribution" "recordings" {
     allowed_methods            = ["GET", "HEAD"]
     cached_methods             = ["GET", "HEAD"]
     cache_policy_id            = data.aws_cloudfront_cache_policy.optimized.id
-    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.cors.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.cors.id
     target_origin_id           = "recordings"
     viewer_protocol_policy     = "redirect-to-https"
   }
