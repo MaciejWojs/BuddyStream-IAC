@@ -150,7 +150,15 @@ Instalacja jest ręczna. OpenTofu jej nie śledzi.
 
 ```bash
 kubectl create namespace argocd
-kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+kubectl apply --server-side -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+```
+
+Bez `--server-side` definicja `ApplicationSet` nie mieści się w adnotacji `last-applied-configuration` i się nie instaluje, a `argocd-applicationset-controller` restartuje się w kółko.
+
+Potem aplikacja główna, która wgrywa resztę klastra:
+
+```bash
+kubectl apply -f cluster/argocd/root.yaml
 ```
 
 Panel na localhost:
