@@ -46,7 +46,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: backend
-          image: ghcr.io/maciejwojs/buddy-stream-backend:0.6.0
+          image: ghcr.io/maciejwojs/buddy-stream-backend:0.7.0
           resources:
             requests:
               cpu: "100m"
