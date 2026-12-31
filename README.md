@@ -294,7 +294,7 @@ Argo CD stosuje `cluster/apps/backend` falami (`argocd.argoproj.io/sync-wave`). 
 | `1`  | Job `database-seed`: dane początkowe, na razie role i uprawnienia |
 | `2`  | Deployment backendu i workera zdjęć                               |
 
-Seed wyłącza `SEED_ENABLED: "false"` w `cluster/apps/backend/config/seed.yaml`. Job wtedy kończy się od razu i nic nie zapisuje. Bez ról w bazie nie działa rejestracja.
+Seed można uruchamiać wiele razy: dopisuje tylko brakujące role i uprawnienia, bez których nie działa rejestracja. Dane przykładowe dodaje dopiero z `SEED_SAMPLE_PASSWORD`, wspólnym hasłem tych kont. Ustawiaj je tylko lokalnie, w sekrecie `secret/backend` w Vault.
 
 ## Worker zdjęć
 
