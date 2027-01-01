@@ -21,7 +21,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: media-worker
-          image: ghcr.io/maciejwojs/buddy-stream-media-worker:0.12.0
+          image: ghcr.io/maciejwojs/buddy-stream-media-worker:0.12.1
           resources:
             requests:
               cpu: "50m"
