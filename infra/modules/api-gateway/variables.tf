@@ -1,5 +1,5 @@
 variable "name" {
-  description = "Nazwa REST API i web ACL."
+  description = "Nazwa REST API."
   type        = string
 }
 
@@ -16,12 +16,6 @@ variable "backend_base_url" {
     condition     = startswith(var.backend_base_url, "http://") || startswith(var.backend_base_url, "https://")
     error_message = "backend_base_url musi zaczynać się od http:// albo https://."
   }
-}
-
-variable "rate_limit" {
-  description = "Limit żądań na adres w oknie WAF. Na AWS minimum to 10. Floci reguły nie egzekwuje."
-  type        = number
-  default     = 2000
 }
 
 variable "project" {

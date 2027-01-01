@@ -72,7 +72,7 @@ variable "kubernetes_version" {
 }
 
 variable "enable_api_gateway" {
-  description = "Tworzy REST API Gateway i web ACL WAF. We Floci brama przekazuje ruch, a reguły WAF nie filtrują żądań."
+  description = "Tworzy REST API Gateway."
   type        = bool
   default     = false
 }
@@ -93,6 +93,12 @@ variable "api_gateway_certificate_arn" {
   description = "ARN certyfikatu regionalnego domeny. We Floci atrapa, na AWS certyfikat ACM."
   type        = string
   default     = null
+}
+
+variable "enable_edge" {
+  description = "Tworzy CloudFront z WAF przed aplikacją. Wymaga bramy. Tylko na prawdziwym AWS, bo Floci nie ocenia reguł WAF."
+  type        = bool
+  default     = false
 }
 
 variable "enable_recordings" {

@@ -1,6 +1,6 @@
 # Infrastruktura
 
-OpenTofu stawia lokalnie bucket S3, klaster EKS, REST API Gateway i web ACL WAF na [Floci](https://floci.io/). Floci udaje AWS na `http://localhost:4566`, a klaster EKS to kontener k3s.
+OpenTofu stawia lokalnie bucket S3, klaster EKS i REST API Gateway na [Floci](https://floci.io/). Floci udaje AWS na `http://localhost:4566`, a klaster EKS to kontener k3s.
 
 OpenTofu kończy się na klastrze. Nie tworzy Deploymentów, obrazów ani Argo CD. `tofu destroy` kasuje cały kontener k3s, więc wszystko, co zostało dołożone ręcznie albo przez GitOps, znika razem z nim.
 
@@ -16,11 +16,10 @@ Przy `environment = local` i `enable_eks = true`:
 | Klaster EKS         | `platforma-local`, Kubernetes 1.31 | API na `https://localhost:<port>` (zakres 6500–6599).           |
 | REST API Gateway    | `platforma-local`, stage `local`   | Krótkie żądania HTTP, integracja `HTTP_PROXY` do backendu.      |
 | Klucz KMS           | `alias/platforma-local-vault`      | Vault odblokowuje się nim po restarcie. Powstaje razem z EKS.   |
-| Web ACL WAF         | `platforma-local`, zakres REGIONAL | Limit częstości. We Floci zapis konfiguracji.                   |
 
 Na `dev` klaster i brama są wyłączone (`enable_eks = false`, `enable_api_gateway = false`), żeby apply nie zakładał prawdziwego EKS ani API Gateway w AWS.
 
-Floci przekazuje ruch przez `HTTP_PROXY` (nagłówki `Authorization`, `Cookie` i `Set-Cookie` dochodzą do usługi). Web ACL da się utworzyć i podpiąć do stage, ale Floci nie ocenia reguł na żywym ruchu: odpowiedź `WAF_FILTERED` tu nie występuje. Na AWS ten sam opis filtruje żądania. Krótki adres jest w outputcie `api_gateway_domain_url`: `http://api.localhost.floci.io:4566`. Domena jest zmapowana na stage `local`, więc ścieżka to od razu `/api/v1/...`. Bez tej domeny zostaje `api_gateway_local_url` (`http://localhost:4566/restapis/<id>/local/_user_request_/`). Backend z kontenera Floci nie jest na `localhost` hosta; w pliku local jest `http://host.docker.internal:3000`.
+Floci przekazuje ruch przez `HTTP_PROXY` (nagłówki `Authorization`, `Cookie` i `Set-Cookie` dochodzą do usługi). WAF jest tylko na prawdziwym AWS, bo Floci nie ocenia jego reguł. Krótki adres jest w outputcie `api_gateway_domain_url`: `http://api.localhost.floci.io:4566`. Domena jest zmapowana na stage `local`, więc ścieżka to od razu `/api/v1/...`. Bez tej domeny zostaje `api_gateway_local_url` (`http://localhost:4566/restapis/<id>/local/_user_request_/`). Backend z kontenera Floci nie jest na `localhost` hosta; w pliku local jest `http://host.docker.internal:3000`.
 
 ## Narzędzia
 
@@ -119,6 +118,43 @@ Backend dostaje wartości z outputów:
 Tożsamość, z którą działa backend, musi mieć podpiętą politykę z `recordings_read_policy_arn`. Obejmuje ona tylko nagrania, uprawnienia do IVS trzeba nadać osobno. Profil `buddystream` ma pełny dostęp i jej nie potrzebuje.
 
 IVS nie pozwala zmienić konfiguracji nagrywania. Zmiana jej ustawień tworzy nową, a istniejące kanały trzeba przepiąć na nowy ARN. Floci nie ma IVS, więc na `local` flaga zostaje wyłączona.
+
+### CloudFront i WAF
+
+`enable_edge = true` stawia przed aplikacją CloudFront z WAF. Wymaga bramy i serwera dostępnego pod nazwą domenową:
+
+```hcl
+enable_api_gateway      = true
+enable_edge             = true
+api_gateway_backend_url = "https://<domena serwera>"
+```
+
+Cała aplikacja ma wtedy jeden adres (output `url`), więc ciasteczka działają bez CORS:
+
+| Ścieżka                                                     | Dokąd                                                                        |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `/socket.io/*`, `/api/v1/*events`, `/api/v1/statistics/live` | Wprost do serwera. Brama nie przepuszcza WebSocketów, a SSE zbiera w całości. |
+| `/api/v1/users/me/alerts/*/sound`                           | Wprost do serwera. Dźwięk może mieć 12 MB, a brama przyjmuje 10 MB.          |
+| `/api/*`                                                    | Przez API Gateway.                                                           |
+| `/assets/*`                                                 | Zdjęcia i dźwięki z prywatnego bucketa.                                      |
+| reszta                                                      | Frontend.                                                                    |
+
+WAF liczy żądania z jednego adresu IP w ciągu 5 minut: 10 do zakładania kont, 2000 do całego API. Po przekroczeniu odpowiada 429. Liczy z opóźnieniem, więc szybka seria przechodzi, zanim limit zadziała.
+
+CloudFront dokłada do żądań nagłówek `X-Origin-Verify` (output `origin_secret`), a brama go przekazuje. Serwer musi odrzucać żądania bez niego, inaczej da się ominąć WAF. W Traefiku wystarczy reguła trasy:
+
+```yaml
+match: "Header(`X-Origin-Verify`, `<origin_secret>`) && (PathPrefix(`/api/`) || PathPrefix(`/socket.io/`))"
+```
+
+Aplikacja dostaje adres z outputu `url`:
+
+| Zmienna                                 | Wartość        |
+| --------------------------------------- | -------------- |
+| `CLIENT_ORIGIN` (backend)               | `<url>`        |
+| `ASSETS_URL` (backend)                  | `<url>/assets` |
+| `NUXT_PUBLIC_API_BASE` (frontend)       | `<url>/api/v1` |
+| `NUXT_PUBLIC_ASSETS_BASE` (frontend)    | `<url>/assets` |
 
 ## kubectl
 

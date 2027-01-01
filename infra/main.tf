@@ -69,3 +69,26 @@ module "api_gateway" {
   project                  = var.project
   environment              = var.environment
 }
+
+check "edge_needs_api_gateway" {
+  assert {
+    condition     = !var.enable_edge || var.enable_api_gateway
+    error_message = "enable_edge wymaga enable_api_gateway = true."
+  }
+}
+
+module "edge" {
+  count  = var.enable_edge ? 1 : 0
+  source = "./modules/edge"
+
+  name           = "${var.project}-${var.environment}"
+  server_url     = var.api_gateway_backend_url
+  api_invoke_url = one(module.api_gateway[*].invoke_url)
+  assets_bucket = {
+    arn         = module.s3.bucket_arn
+    domain_name = module.s3.bucket_domain_name
+    name        = module.s3.bucket_name
+  }
+  project     = var.project
+  environment = var.environment
+}

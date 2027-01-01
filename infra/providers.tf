@@ -8,15 +8,16 @@ provider "aws" {
   skip_requesting_account_id  = var.skip_aws_checks
   s3_use_path_style           = var.s3_use_path_style
 
+  # Null to zwykły adres AWS.
   endpoints {
-    s3         = coalesce(var.aws_s3_endpoint, "https://s3.${var.aws_region}.amazonaws.com")
-    ec2        = coalesce(var.aws_s3_endpoint, "https://ec2.${var.aws_region}.amazonaws.com")
-    eks        = coalesce(var.aws_s3_endpoint, "https://eks.${var.aws_region}.amazonaws.com")
-    iam        = coalesce(var.aws_s3_endpoint, "https://iam.amazonaws.com")
-    kms        = coalesce(var.aws_s3_endpoint, "https://kms.${var.aws_region}.amazonaws.com")
-    sqs        = coalesce(var.aws_s3_endpoint, "https://sqs.${var.aws_region}.amazonaws.com")
-    sts        = coalesce(var.aws_s3_endpoint, "https://sts.${var.aws_region}.amazonaws.com")
-    apigateway = coalesce(var.aws_s3_endpoint, "https://apigateway.${var.aws_region}.amazonaws.com")
-    wafv2      = coalesce(var.aws_s3_endpoint, "https://wafv2.${var.aws_region}.amazonaws.com")
+    s3         = var.aws_s3_endpoint
+    ec2        = var.aws_s3_endpoint
+    eks        = var.aws_s3_endpoint
+    iam        = var.aws_s3_endpoint
+    kms        = var.aws_s3_endpoint
+    sqs        = var.aws_s3_endpoint
+    sts        = var.aws_s3_endpoint
+    apigateway = var.aws_s3_endpoint
+    wafv2      = var.aws_s3_endpoint
   }
 }
