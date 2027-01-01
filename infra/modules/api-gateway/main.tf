@@ -10,6 +10,9 @@ resource "aws_api_gateway_rest_api" "this" {
   name        = var.name
   description = "Wejście krótkich żądań HTTP. Podpis JWT sprawdza usługa aplikacyjna."
 
+  # Bez tego brama traktuje zdjęcia i dźwięki jak tekst i je psuje.
+  binary_media_types = ["multipart/form-data"]
+
   endpoint_configuration {
     types = ["REGIONAL"]
   }
@@ -23,6 +26,7 @@ resource "aws_api_gateway_resource" "proxy" {
   path_part   = "{proxy+}"
 }
 
+# ANY obejmuje też OPTIONS, więc na CORS odpowiada backend, który zna adres frontendu.
 resource "aws_api_gateway_method" "root" {
   rest_api_id   = aws_api_gateway_rest_api.this.id
   resource_id   = aws_api_gateway_rest_api.this.root_resource_id
@@ -65,104 +69,15 @@ resource "aws_api_gateway_integration" "proxy" {
   }
 }
 
-resource "aws_api_gateway_method" "root_options" {
-  rest_api_id   = aws_api_gateway_rest_api.this.id
-  resource_id   = aws_api_gateway_rest_api.this.root_resource_id
-  http_method   = "OPTIONS"
-  authorization = "NONE"
-}
-
-resource "aws_api_gateway_integration" "root_options" {
-  rest_api_id = aws_api_gateway_rest_api.this.id
-  resource_id = aws_api_gateway_rest_api.this.root_resource_id
-  http_method = aws_api_gateway_method.root_options.http_method
-  type        = "MOCK"
-
-  request_templates = {
-    "application/json" = jsonencode({ statusCode = 204 })
-  }
-}
-
-resource "aws_api_gateway_method_response" "root_options" {
-  rest_api_id = aws_api_gateway_rest_api.this.id
-  resource_id = aws_api_gateway_rest_api.this.root_resource_id
-  http_method = aws_api_gateway_method.root_options.http_method
-  status_code = "204"
-
-  response_parameters = {
-    "method.response.header.Access-Control-Allow-Headers" = true
-    "method.response.header.Access-Control-Allow-Methods" = true
-    "method.response.header.Access-Control-Allow-Origin"  = true
-  }
-}
-
-resource "aws_api_gateway_integration_response" "root_options" {
-  rest_api_id = aws_api_gateway_rest_api.this.id
-  resource_id = aws_api_gateway_rest_api.this.root_resource_id
-  http_method = aws_api_gateway_method.root_options.http_method
-  status_code = aws_api_gateway_method_response.root_options.status_code
-
-  response_parameters = {
-    "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,Authorization'"
-    "method.response.header.Access-Control-Allow-Methods" = "'GET,POST,PUT,PATCH,DELETE,OPTIONS'"
-    "method.response.header.Access-Control-Allow-Origin"  = "'${var.cors_allow_origin}'"
-  }
-}
-
-resource "aws_api_gateway_method" "proxy_options" {
-  rest_api_id   = aws_api_gateway_rest_api.this.id
-  resource_id   = aws_api_gateway_resource.proxy.id
-  http_method   = "OPTIONS"
-  authorization = "NONE"
-}
-
-resource "aws_api_gateway_integration" "proxy_options" {
-  rest_api_id = aws_api_gateway_rest_api.this.id
-  resource_id = aws_api_gateway_resource.proxy.id
-  http_method = aws_api_gateway_method.proxy_options.http_method
-  type        = "MOCK"
-
-  request_templates = {
-    "application/json" = jsonencode({ statusCode = 204 })
-  }
-}
-
-resource "aws_api_gateway_method_response" "proxy_options" {
-  rest_api_id = aws_api_gateway_rest_api.this.id
-  resource_id = aws_api_gateway_resource.proxy.id
-  http_method = aws_api_gateway_method.proxy_options.http_method
-  status_code = "204"
-
-  response_parameters = {
-    "method.response.header.Access-Control-Allow-Headers" = true
-    "method.response.header.Access-Control-Allow-Methods" = true
-    "method.response.header.Access-Control-Allow-Origin"  = true
-  }
-}
-
-resource "aws_api_gateway_integration_response" "proxy_options" {
-  rest_api_id = aws_api_gateway_rest_api.this.id
-  resource_id = aws_api_gateway_resource.proxy.id
-  http_method = aws_api_gateway_method.proxy_options.http_method
-  status_code = aws_api_gateway_method_response.proxy_options.status_code
-
-  response_parameters = {
-    "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,Authorization'"
-    "method.response.header.Access-Control-Allow-Methods" = "'GET,POST,PUT,PATCH,DELETE,OPTIONS'"
-    "method.response.header.Access-Control-Allow-Origin"  = "'${var.cors_allow_origin}'"
-  }
-}
-
 resource "aws_api_gateway_deployment" "this" {
   rest_api_id = aws_api_gateway_rest_api.this.id
 
   triggers = {
     redeployment = sha1(jsonencode({
-      backend       = local.backend_base_url
-      root          = aws_api_gateway_integration.root.uri
-      proxy         = aws_api_gateway_integration.proxy.uri
-      root_options  = aws_api_gateway_integration_response.root_options.response_parameters
-      proxy_options = aws_api_gateway_integration_response.proxy_options.response_parameters
+      backend            = local.backend_base_url
+      binary_media_types = aws_api_gateway_rest_api.this.binary_media_types
+      root               = aws_api_gateway_integration.root.uri
+      proxy              = aws_api_gateway_integration.proxy.uri
     }))
   }
 
@@ -173,8 +88,6 @@ resource "aws_api_gateway_deployment" "this" {
   depends_on = [
     aws_api_gateway_integration.root,
     aws_api_gateway_integration.proxy,
-    aws_api_gateway_integration_response.root_options,
-    aws_api_gateway_integration_response.proxy_options,
   ]
 }
 
@@ -196,14 +109,6 @@ resource "aws_wafv2_web_acl" "this" {
     allow {}
   }
 
-  association_config {
-    request_body {
-      api_gateway {
-        default_size_inspection_limit = "KB_64"
-      }
-    }
-  }
-
   rule {
     name     = "rate-limit"
     priority = 1
@@ -222,39 +127,6 @@ resource "aws_wafv2_web_acl" "this" {
     visibility_config {
       cloudwatch_metrics_enabled = true
       metric_name                = "${var.name}-rate-limit"
-      sampled_requests_enabled   = true
-    }
-  }
-
-  rule {
-    name     = "body-too-large"
-    priority = 2
-
-    action {
-      block {}
-    }
-
-    statement {
-      size_constraint_statement {
-        comparison_operator = "GT"
-        size                = 65536
-
-        field_to_match {
-          body {
-            oversize_handling = "MATCH"
-          }
-        }
-
-        text_transformation {
-          priority = 0
-          type     = "NONE"
-        }
-      }
-    }
-
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "${var.name}-body-too-large"
       sampled_requests_enabled   = true
     }
   }
