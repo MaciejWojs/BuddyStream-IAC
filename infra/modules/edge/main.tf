@@ -109,11 +109,7 @@ data "aws_cloudfront_cache_policy" "optimized" {
   name = "Managed-CachingOptimized"
 }
 
-data "aws_cloudfront_origin_request_policy" "all" {
-  name = "Managed-AllViewer"
-}
-
-# Brama rozpoznaje po nagłówku Host, do którego API idzie żądanie.
+# Bez nagłówka Host. Brama rozpoznaje po nim API, a serwer ma certyfikat tylko dla własnej nazwy.
 data "aws_cloudfront_origin_request_policy" "all_except_host" {
   name = "Managed-AllViewerExceptHostHeader"
 }
@@ -202,7 +198,7 @@ resource "aws_cloudfront_distribution" "this" {
       allowed_methods            = local.all_methods
       cached_methods             = ["GET", "HEAD"]
       cache_policy_id            = data.aws_cloudfront_cache_policy.disabled.id
-      origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all.id
+      origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_except_host.id
       response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security.id
       target_origin_id           = "server"
       viewer_protocol_policy     = "redirect-to-https"
@@ -251,7 +247,7 @@ resource "aws_cloudfront_distribution" "this" {
     allowed_methods            = local.all_methods
     cached_methods             = ["GET", "HEAD"]
     cache_policy_id            = data.aws_cloudfront_cache_policy.disabled.id
-    origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all.id
+    origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_except_host.id
     response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security.id
     target_origin_id           = "server"
     viewer_protocol_policy     = "redirect-to-https"
