@@ -1,5 +1,9 @@
 locals {
   backend_base_url = trimsuffix(var.backend_base_url, "/")
+
+  # Bez tego brama traktuje zdjęcia i dźwięki jak tekst i je psuje.
+  binary_media_types = ["multipart/form-data"]
+
   tags = {
     Project     = var.project
     Environment = var.environment
@@ -10,8 +14,7 @@ resource "aws_api_gateway_rest_api" "this" {
   name        = var.name
   description = "Wejście krótkich żądań HTTP. Podpis JWT sprawdza usługa aplikacyjna."
 
-  # Bez tego brama traktuje zdjęcia i dźwięki jak tekst i je psuje.
-  binary_media_types = ["multipart/form-data"]
+  binary_media_types = local.binary_media_types
 
   endpoint_configuration {
     types = ["REGIONAL"]
@@ -75,7 +78,7 @@ resource "aws_api_gateway_deployment" "this" {
   triggers = {
     redeployment = sha1(jsonencode({
       backend            = local.backend_base_url
-      binary_media_types = aws_api_gateway_rest_api.this.binary_media_types
+      binary_media_types = local.binary_media_types
       root               = aws_api_gateway_integration.root.uri
       proxy              = aws_api_gateway_integration.proxy.uri
     }))
