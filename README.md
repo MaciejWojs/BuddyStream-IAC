@@ -156,6 +156,58 @@ Aplikacja dostaje adres z outputu `url`:
 | `NUXT_PUBLIC_API_BASE` (frontend)       | `<url>/api/v1` |
 | `NUXT_PUBLIC_ASSETS_BASE` (frontend)    | `<url>/assets` |
 
+### Domena
+
+DNS domeny jest w Cloudflare. Certyfikat dla CloudFront ma własny stan w `infra/domain`, żeby `tofu destroy` aplikacji go nie usunęło. Raz:
+
+```bash
+cd infra/domain
+export AWS_PROFILE=buddystream
+mise exec -- tofu init
+mise exec -- tofu apply
+```
+
+Rekordy w Cloudflare, wszystkie w trybie **DNS only** (szara chmurka), bo przed aplikacją stoi już CloudFront:
+
+| Typ   | Nazwa                                | Wartość                                | Kiedy                                 |
+| ----- | ------------------------------------ | -------------------------------------- | ------------------------------------- |
+| CNAME | `name` z outputu `validation_record` | `value` z outputu `validation_record`  | raz, musi zostać na stałe             |
+| A     | `origin`                             | adres IP serwera                       | po każdym postawieniu serwera         |
+| CNAME | `@`                                  | output `cloudfront_domain`             | po każdym utworzeniu CloudFront       |
+
+W pliku środowiska:
+
+```hcl
+domain_name             = "buddystream.pl"
+api_gateway_backend_url = "https://origin.buddystream.pl"
+```
+
+`buddystream.pl` prowadzi wtedy do CloudFront, a `origin.buddystream.pl` do serwera. Serwer potrzebuje własnego certyfikatu. W k3s pobiera go Traefik z Let's Encrypt, przez port 80:
+
+```yaml
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    persistence:
+      enabled: true
+    additionalArguments:
+      - --certificatesresolvers.letsencrypt.acme.storage=/data/acme.json
+      - --certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web
+```
+
+Trasa dostaje `entryPoints: [websecure]` i certyfikat:
+
+```yaml
+tls:
+  certResolver: letsencrypt
+  domains:
+    - main: origin.buddystream.pl
+```
+
 ## kubectl
 
 Najpierw użytkownik IAM we Floci. Klucze `test` / `test` służą tylko do tego wywołania:

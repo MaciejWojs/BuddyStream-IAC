@@ -263,8 +263,13 @@ resource "aws_cloudfront_distribution" "this" {
     }
   }
 
+  aliases = var.domain_name == null ? [] : [var.domain_name]
+
   viewer_certificate {
-    cloudfront_default_certificate = true
+    cloudfront_default_certificate = var.domain_name == null
+    acm_certificate_arn            = one(data.aws_acm_certificate.this[*].arn)
+    minimum_protocol_version       = var.domain_name == null ? null : "TLSv1.2_2021"
+    ssl_support_method             = var.domain_name == null ? null : "sni-only"
   }
 }
 
@@ -290,4 +295,12 @@ data "aws_iam_policy_document" "assets" {
 resource "aws_s3_bucket_policy" "assets" {
   bucket = var.assets_bucket.name
   policy = data.aws_iam_policy_document.assets.json
+}
+
+data "aws_acm_certificate" "this" {
+  count = var.domain_name == null ? 0 : 1
+
+  region   = "us-east-1"
+  domain   = var.domain_name
+  statuses = ["ISSUED"]
 }
