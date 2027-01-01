@@ -16,7 +16,7 @@ Przy `environment = local` i `enable_eks = true`:
 | Klaster EKS         | `platforma-local`, Kubernetes 1.31 | API na `https://localhost:<port>` (zakres 6500–6599).           |
 | REST API Gateway    | `platforma-local`, stage `local`   | Krótkie żądania HTTP, integracja `HTTP_PROXY` do backendu.      |
 | Klucz KMS           | `alias/platforma-local-vault`      | Vault odblokowuje się nim po restarcie. Powstaje razem z EKS.   |
-| Web ACL WAF         | `platforma-local`, zakres REGIONAL | Limit częstości i rozmiaru ciała. We Floci zapis konfiguracji.  |
+| Web ACL WAF         | `platforma-local`, zakres REGIONAL | Limit częstości. We Floci zapis konfiguracji.                   |
 
 Na `dev` klaster i brama są wyłączone (`enable_eks = false`, `enable_api_gateway = false`), żeby apply nie zakładał prawdziwego EKS ani API Gateway w AWS.
 

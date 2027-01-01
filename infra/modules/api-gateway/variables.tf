@@ -18,12 +18,6 @@ variable "backend_base_url" {
   }
 }
 
-variable "cors_allow_origin" {
-  description = "Wartość Access-Control-Allow-Origin na preflight OPTIONS."
-  type        = string
-  default     = "*"
-}
-
 variable "rate_limit" {
   description = "Limit żądań na adres w oknie WAF. Na AWS minimum to 10. Floci reguły nie egzekwuje."
   type        = number
