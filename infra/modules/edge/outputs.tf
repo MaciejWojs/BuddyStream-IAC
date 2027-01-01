@@ -1,6 +1,11 @@
 output "url" {
   description = "Publiczny adres aplikacji."
-  value       = "https://${aws_cloudfront_distribution.this.domain_name}"
+  value       = "https://${coalesce(var.domain_name, aws_cloudfront_distribution.this.domain_name)}"
+}
+
+output "cloudfront_domain" {
+  description = "Adres CloudFront, na który ma wskazywać domena."
+  value       = aws_cloudfront_distribution.this.domain_name
 }
 
 output "origin_secret" {

@@ -101,6 +101,12 @@ variable "enable_edge" {
   default     = false
 }
 
+variable "domain_name" {
+  description = "Domena aplikacji dla CloudFront. Wymaga wcześniejszego apply w `infra/domain`. Puste = adres CloudFront."
+  type        = string
+  default     = null
+}
+
 variable "enable_recordings" {
   description = "Tworzy bucket na nagrania, konfigurację nagrywania IVS i CloudFront. Tylko na prawdziwym AWS, bo Floci nie ma IVS."
   type        = bool

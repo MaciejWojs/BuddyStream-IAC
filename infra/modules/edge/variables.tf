@@ -13,6 +13,12 @@ variable "server_url" {
   }
 }
 
+variable "domain_name" {
+  description = "Domena aplikacji, z certyfikatem z `infra/domain`. Puste = adres CloudFront."
+  type        = string
+  default     = null
+}
+
 variable "api_invoke_url" {
   description = "Adres stage API Gateway."
   type        = string

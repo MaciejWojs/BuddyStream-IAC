@@ -66,6 +66,11 @@ output "url" {
   value       = one(module.edge[*].url)
 }
 
+output "cloudfront_domain" {
+  description = "Adres CloudFront, na który ma wskazywać domena. Null, gdy enable_edge = false."
+  value       = one(module.edge[*].cloudfront_domain)
+}
+
 output "origin_secret" {
   description = "Wartość nagłówka X-Origin-Verify, bez którego serwer ma odrzucać żądania."
   value       = one(module.edge[*].origin_secret)

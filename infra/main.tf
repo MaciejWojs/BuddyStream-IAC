@@ -82,6 +82,7 @@ module "edge" {
   source = "./modules/edge"
 
   name           = "${var.project}-${var.environment}"
+  domain_name    = var.domain_name
   server_url     = var.api_gateway_backend_url
   api_invoke_url = one(module.api_gateway[*].invoke_url)
   assets_bucket = {
