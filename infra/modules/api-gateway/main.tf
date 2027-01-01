@@ -99,52 +99,6 @@ resource "aws_api_gateway_stage" "this" {
   tags = local.tags
 }
 
-# Reguły są w konfiguracji, żeby ten sam opis działał na AWS. Floci zapisuje web ACL
-# i powiązanie ze stage, ale na płaszczyźnie wywołań nie odrzuca ruchu (WAF_FILTERED nie występuje).
-resource "aws_wafv2_web_acl" "this" {
-  name  = var.name
-  scope = "REGIONAL"
-
-  default_action {
-    allow {}
-  }
-
-  rule {
-    name     = "rate-limit"
-    priority = 1
-
-    action {
-      block {}
-    }
-
-    statement {
-      rate_based_statement {
-        limit              = var.rate_limit
-        aggregate_key_type = "IP"
-      }
-    }
-
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "${var.name}-rate-limit"
-      sampled_requests_enabled   = true
-    }
-  }
-
-  visibility_config {
-    cloudwatch_metrics_enabled = true
-    metric_name                = var.name
-    sampled_requests_enabled   = true
-  }
-
-  tags = local.tags
-}
-
-resource "aws_wafv2_web_acl_association" "this" {
-  resource_arn = aws_api_gateway_stage.this.arn
-  web_acl_arn  = aws_wafv2_web_acl.this.arn
-}
-
 resource "aws_api_gateway_domain_name" "this" {
   count = var.domain_name == null ? 0 : 1
 

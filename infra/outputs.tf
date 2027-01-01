@@ -61,9 +61,15 @@ output "api_gateway_domain_url" {
   ) : null
 }
 
-output "web_acl_arn" {
-  description = "ARN web ACL podpiętego do stage. Null, gdy brama jest wyłączona."
-  value       = one(module.api_gateway[*].web_acl_arn)
+output "url" {
+  description = "Publiczny adres aplikacji za CloudFront i WAF. Null, gdy enable_edge = false."
+  value       = one(module.edge[*].url)
+}
+
+output "origin_secret" {
+  description = "Wartość nagłówka X-Origin-Verify, bez którego serwer ma odrzucać żądania."
+  value       = one(module.edge[*].origin_secret)
+  sensitive   = true
 }
 
 output "update_kubeconfig" {

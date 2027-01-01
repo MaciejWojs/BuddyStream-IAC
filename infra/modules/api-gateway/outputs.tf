@@ -14,13 +14,8 @@ output "invoke_url" {
 }
 
 output "execution_arn" {
-  description = "ARN wywołań stage. Do powiązania z WAF służy ARN stage."
+  description = "ARN wywołań stage."
   value       = aws_api_gateway_stage.this.execution_arn
-}
-
-output "web_acl_arn" {
-  description = "ARN web ACL podpiętego do stage."
-  value       = aws_wafv2_web_acl.this.arn
 }
 
 output "domain_name" {
